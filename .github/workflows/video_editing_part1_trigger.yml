@@ -1,0 +1,276 @@
+name: VIDEO EDITING PART 1 - TRIGGER KAGGLE
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '30 19 * * *'   # 1:00 AM IST (6:30 AM UTC)
+  #   - cron: '30 20 * * *'   # 2:00 AM IST (6:30 AM UTC)
+  #   - cron: '30 21 * * *'   # 3:00 AM IST (6:30 AM UTC)
+    # - cron: '30 22 * * *'   # 4:00 AM IST (6:30 AM UTC)
+    # - cron: '30 23 * * *'   # 5:00 AM IST (6:30 AM UTC)
+    # - cron: '30 0 * * *'    # 6:00 AM IST (6:30 AM UTC)
+
+jobs:
+  update-counter:
+    runs-on: ubuntu-latest
+    outputs:
+      video_number: ${{ steps.increment.outputs.video_number }}
+    steps:
+      # Checkout repository
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          repository: cartoonrevisit/cartoonrevisit
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          sparse-checkout: |
+            counter_video_editing.py
+            counter_video_editing.txt
+            video_end_tracker.txt
+          fetch-depth: 1
+
+      # Set up Python for counter scripts
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      # Increment video editing counter
+      - name: Increment Counter
+        id: increment
+        run: |
+          python3 counter_video_editing.py
+          VIDEO_NUMBER=$(cat counter_video_editing.txt)
+          echo "video_number=$VIDEO_NUMBER" >> $GITHUB_OUTPUT
+          echo "Updated video editing counter to: $VIDEO_NUMBER"
+
+      # Commit updated counter file
+      - name: Commit Counter Update
+        run: |
+          git config --local user.name "github-actions"
+          git config --local user.email "github-actions@github.com"
+          git add counter_video_editing.txt
+          git commit -m "Update video editing counter" || echo "No changes to commit"
+          git pull --rebase origin main || echo "No changes to pull"
+          git push || echo "No changes to push"
+
+  run-on-kaggle:
+    needs: update-counter
+    runs-on: ubuntu-latest
+    steps:
+      # Checkout repository
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          repository: cartoonrevisit/cartoonrevisit
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          sparse-checkout: |
+            IPNBY/watermark_quality.ipynb
+            VIDEO_EDITING_QUALITY
+            counter_video_editing.txt
+            video_end_tracker.txt
+            requirements.txt
+            requirementswatermark.txt
+            kaggle_trigger_rotation.py
+            kaggle_account_trigger_tracker.txt
+          fetch-depth: 1
+
+      # Pull latest changes (includes updated counter)
+      - name: Pull Latest Changes
+        run: |
+          git pull origin main
+
+      # Read current Kaggle account number
+      - name: Read Kaggle Account Number
+        id: read_kaggle_account
+        run: |
+          ACCOUNT_NUM=$(cat kaggle_account_trigger_tracker.txt)
+          echo "account_number=$ACCOUNT_NUM" >> $GITHUB_OUTPUT
+          echo "📌 Current Kaggle account number: $ACCOUNT_NUM"
+
+      # Set Kaggle credentials based on account number
+      - name: Set Kaggle Credentials
+        id: set_kaggle_creds
+        run: |
+          ACCOUNT_NUM=${{ steps.read_kaggle_account.outputs.account_number }}
+          
+          # Dynamically get the username and key from secrets based on account number
+          case $ACCOUNT_NUM in
+            1)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_1 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_1 }}"
+              ;;
+            2)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_2 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_2 }}"
+              ;;
+            3)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_3 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_3 }}"
+              ;;
+            4)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_4 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_4 }}"
+              ;;
+            5)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_5 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_5 }}"
+              ;;
+            6)
+              KAGGLE_USERNAME="${{ secrets.KAGGLE_USERNAME_6 }}"
+              KAGGLE_KEY="${{ secrets.KAGGLE_KEY_6 }}"
+              ;;
+            *)
+              echo "❌ Invalid account number: $ACCOUNT_NUM"
+              exit 1
+              ;;
+          esac
+          
+          echo "kaggle_username=$KAGGLE_USERNAME" >> $GITHUB_OUTPUT
+          echo "kaggle_key=$KAGGLE_KEY" >> $GITHUB_OUTPUT
+          echo "✅ Using Kaggle credentials for account $ACCOUNT_NUM"
+          echo "📝 Kaggle Username: $KAGGLE_USERNAME"
+
+      # Configure Sparse Checkout for specific video
+      - name: Configure Sparse Checkout
+        run: |
+          VIDEO_NUMBER="${{ needs.update-counter.outputs.video_number }}"
+          echo "Processing Video_${VIDEO_NUMBER}.mp4"
+          echo "VIDEOS/Video_${VIDEO_NUMBER}.mp4" >> .git/info/sparse-checkout
+          echo "REELS/test.mp4" >> .git/info/sparse-checkout
+          git sparse-checkout reapply
+
+      # Install Kaggle API
+      - name: Install Kaggle API
+        run: pip install kaggle
+
+      # Configure Kaggle with credentials
+      - name: Configure Kaggle
+        run: |
+          mkdir -p ~/.kaggle
+          KAGGLE_USERNAME="${{ steps.set_kaggle_creds.outputs.kaggle_username }}"
+          KAGGLE_KEY="${{ steps.set_kaggle_creds.outputs.kaggle_key }}"
+          echo "{\"username\":\"$KAGGLE_USERNAME\",\"key\":\"$KAGGLE_KEY\"}" > ~/.kaggle/kaggle.json
+          chmod 600 ~/.kaggle/kaggle.json
+          echo "🔧 Configured Kaggle credentials"
+          echo "📝 Kaggle Username: $KAGGLE_USERNAME"
+
+      # Prepare Dataset Folder
+      - name: Prepare Dataset Folder
+        run: |
+          mkdir -p kaggle-dataset
+          cp -r REELS kaggle-dataset/ || true
+          cp -r VIDEO_EDITING_QUALITY kaggle-dataset/ || true
+          cp counter_video_editing.txt kaggle-dataset/ || true
+          cp video_end_tracker.txt kaggle-dataset/ || true
+          cp requirementswatermark.txt kaggle-dataset/ || true
+          cp requirements.txt kaggle-dataset/ || true
+          cp IPNBY/watermark_quality.ipynb kaggle-dataset/
+          
+          # Include the sparse-checked video file
+          VIDEO_NUMBER="${{ needs.update-counter.outputs.video_number }}"
+          mkdir -p kaggle-dataset/VIDEOS
+          cp "VIDEOS/Video_${VIDEO_NUMBER}.mp4" kaggle-dataset/VIDEOS/ || echo "⚠️ Video file not found: VIDEOS/Video_${VIDEO_NUMBER}.mp4"
+
+          # Kaggle dataset metadata
+          KAGGLE_USERNAME="${{ steps.set_kaggle_creds.outputs.kaggle_username }}"
+          cat > kaggle-dataset/dataset-metadata.json <<EOF
+          {
+            "id": "$KAGGLE_USERNAME/video-editing-data",
+            "title": "Video Editing Data",
+            "licenses": [
+              { "name": "CC0-1.0" }
+            ],
+            "isPrivate": true
+          }
+          EOF
+
+      # Create or Update Kaggle Dataset
+      - name: Create or Update Kaggle Dataset
+        run: |
+          KAGGLE_USERNAME="${{ steps.set_kaggle_creds.outputs.kaggle_username }}"
+          for i in $(seq 1 5); do
+            if kaggle datasets status $KAGGLE_USERNAME/video-editing-data >/dev/null 2>&1; then
+              echo "✅ Dataset exists, versioning... (Attempt $i)"
+              if kaggle datasets version -p kaggle-dataset -m "Update dataset for run" --dir-mode zip; then
+                echo "✅ Versioning successful"
+                break
+              fi
+            else
+              echo "⚡ Dataset not found, creating... (Attempt $i)"
+              if kaggle datasets create -p kaggle-dataset --dir-mode zip; then
+                echo "✅ Creation successful"
+                break
+              fi
+            fi
+            
+            if [ $i -lt 5 ]; then
+              echo "⚠️ Command failed. Retrying in 30 seconds..."
+              sleep 30
+            else
+              echo "❌ Command failed after 5 attempts."
+              exit 1
+            fi
+          done
+
+      # List datasets
+      - name: List Datasets
+        run: |
+          KAGGLE_USERNAME="${{ steps.set_kaggle_creds.outputs.kaggle_username }}"
+          echo "📦 Listing datasets for user: $KAGGLE_USERNAME"
+          sleep 60
+          kaggle datasets list --user $KAGGLE_USERNAME
+
+      # Prepare Kernel Metadata
+      - name: Prepare Kernel Metadata
+        run: |
+          KAGGLE_USERNAME="${{ steps.set_kaggle_creds.outputs.kaggle_username }}"
+          cat > kernel-metadata.json <<EOF
+          {
+            "id": "$KAGGLE_USERNAME/video-editing-scheduler-notebook",
+            "title": "Video Editing Scheduler Notebook",
+            "code_file": "IPNBY/watermark_quality.ipynb",
+            "language": "python",
+            "kernel_type": "notebook",
+            "is_private": true,
+            "enable_gpu": true,
+            "enable_internet": true,
+            "machine_shape": "NvidiaTeslaT4",
+            "dataset_sources": [
+              "$KAGGLE_USERNAME/video-editing-data"
+            ],
+            "competition_sources": [],
+            "kernel_sources": [],
+            "model_sources": []
+          }
+          EOF
+
+      # Push Notebook to Kaggle
+      - name: Push Notebook to Kaggle
+        run: |
+          kaggle kernels push -p .
+          echo "✅ Notebook pushed to Kaggle successfully"
+          echo "📌 Kaggle will process this in the background"
+          echo "🕒 Part 2 workflow will download outputs in ~10 hours"
+
+      # Set up Python
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      # Rotate to next Kaggle account
+      - name: Rotate Kaggle Account
+        run: |
+          echo "🔄 Rotating Kaggle account for next workflow run..."
+          python3 kaggle_trigger_rotation.py
+          NEXT_ACCOUNT=$(cat kaggle_account_trigger_tracker.txt)
+          echo "✅ Next workflow will use Kaggle account: $NEXT_ACCOUNT"
+
+      # Commit rotation
+      - name: Commit Kaggle Rotation
+        run: |
+          git config --local user.name "github-actions"
+          git config --local user.email "github-actions@github.com"
+          git add kaggle_account_trigger_tracker.txt
+          git commit -m "Rotate Kaggle account tracker" || echo "No changes to commit"
+          git push || echo "No changes to push"
