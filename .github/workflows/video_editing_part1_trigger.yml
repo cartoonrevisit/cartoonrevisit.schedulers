@@ -64,12 +64,11 @@ jobs:
           repository: cartoonrevisit/cartoonrevisit
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           sparse-checkout: |
-            IPNBY/watermark_quality.ipynb
+            IPNBY/quality.ipynb
             VIDEO_EDITING_QUALITY
             counter_video_editing.txt
             video_end_tracker.txt
             requirements.txt
-            requirementswatermark.txt
             kaggle_trigger_rotation.py
             kaggle_account_trigger_tracker.txt
           fetch-depth: 1
@@ -162,9 +161,8 @@ jobs:
           cp -r VIDEO_EDITING_QUALITY kaggle-dataset/ || true
           cp counter_video_editing.txt kaggle-dataset/ || true
           cp video_end_tracker.txt kaggle-dataset/ || true
-          cp requirementswatermark.txt kaggle-dataset/ || true
           cp requirements.txt kaggle-dataset/ || true
-          cp IPNBY/watermark_quality.ipynb kaggle-dataset/
+          cp IPNBY/quality.ipynb kaggle-dataset/
           
           # Include the sparse-checked video file
           VIDEO_NUMBER="${{ needs.update-counter.outputs.video_number }}"
@@ -228,7 +226,7 @@ jobs:
           {
             "id": "$KAGGLE_USERNAME/video-editing-scheduler-notebook",
             "title": "Video Editing Scheduler Notebook",
-            "code_file": "IPNBY/watermark_quality.ipynb",
+            "code_file": "IPNBY/quality.ipynb",
             "language": "python",
             "kernel_type": "notebook",
             "is_private": true,
