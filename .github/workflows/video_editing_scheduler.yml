@@ -18,7 +18,7 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           sparse-checkout: |
             REELS/
-            VIDEO_EDITING_QUALITY/
+            VIDEO_EDITING/
             counter.txt
             requirements.txt
           fetch-depth: 1
@@ -49,7 +49,7 @@ jobs:
 
       # Run your Python script
       - name: Run Python script
-        run: python3 VIDEO_EDITING_QUALITY/video_editing.py
+        run: python3 VIDEO_EDITING/video_editing.py
 
       # Commit changes if REELS was modified, pull, and push the modified changes.
       - name: Commit and Push Changes
